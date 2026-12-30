@@ -90,5 +90,4 @@ It allows modifications. Add `-p:OpenMpPort=7778` when the port of the server is
 
 ## Releasing
 
-Pushing a tag such as `1.0.0` publishes the package to NuGet with Trusted Publishing and drafts a GitHub release. Add
-changes to `CHANGELOG.md`.
+Pushing a tag such as `1.0.0` publishes the package to NuGet with Trusted Publishing and drafts a GitHub release.
