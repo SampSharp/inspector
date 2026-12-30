@@ -1,0 +1,75 @@
+using Microsoft.Extensions.Logging;
+
+namespace SampSharp.Entities.SAMP.Inspector;
+
+internal sealed partial class InspectorSystem(
+    IEntityManager entityManager,
+    ISystemRegistry systemRegistry,
+    IEventDispatcher eventDispatcher,
+    InspectorOptions options,
+    SampSharpEnvironment environment,
+    ILogger<InspectorSystem> logger) : ITickingSystem, IDisposable
+{
+    private readonly TickMeter _ticks = new();
+    private InspectorServer? _server;
+
+    [Event]
+    public void OnGameModeInit()
+    {
+        if (!options.AllowOutsideDevelopment &&
+            !string.Equals(environment.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            LogNotInDevelopment();
+            return;
+        }
+
+        // Game mode events run on the main thread, so this is the context which gets back to it.
+        var mainThread = SynchronizationContext.Current!;
+
+        var reader = new EntityReader(entityManager);
+        var events = new EventLog(reader, options);
+        var server = new InspectorServer(
+            new InspectorApi(reader, events, new SystemReader(systemRegistry), _ticks, entityManager, environment, options),
+            mainThread, options.Port);
+
+        try
+        {
+            server.Start();
+        }
+        catch (Exception e)
+        {
+            server.Dispose();
+            LogStartFailed(e, options.Port);
+            return;
+        }
+
+        _server = server;
+
+        if (options.EventLogCapacity > 0)
+        {
+            events.Attach(eventDispatcher, BuiltInEvents.Names.Concat(SystemReader.GetEventNames(systemRegistry)));
+        }
+
+        LogListening(options.Port);
+    }
+
+    public void Tick()
+    {
+        _ticks.Tick();
+    }
+
+    public void Dispose()
+    {
+        _server?.Dispose();
+        _server = null;
+    }
+
+    [LoggerMessage(LogLevel.Information, "Inspector listening on http://localhost:{Port}/")]
+    private partial void LogListening(int port);
+
+    [LoggerMessage(LogLevel.Warning, "The inspector only runs in the Development environment.")]
+    private partial void LogNotInDevelopment();
+
+    [LoggerMessage(LogLevel.Error, "Could not start the inspector on port {Port}.")]
+    private partial void LogStartFailed(Exception exception, int port);
+}

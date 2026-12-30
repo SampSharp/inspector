@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Debugging web page for SampSharp game modes: browse entities, components, systems and events of a running server.</Description>
+    <RootNamespace>SampSharp.Entities.SAMP.Inspector</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SampSharp.OpenMp.Entities" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="wwwroot/*" LogicalName="wwwroot/%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="SampSharp.OpenMp.Extensions.Inspector.Tests" />
+  </ItemGroup>
+
+</Project>
