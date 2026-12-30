@@ -64,7 +64,7 @@ To reach the inspector of a remote server, use an SSH tunnel: `ssh -L 5075:local
 To keep it out of a release build, reference the package only in Debug and put the call behind `#if DEBUG`:
 
 ```xml
-<PackageReference Include="SampSharp.OpenMp.Extensions.Inspector" Version="0.1.0" Condition="'$(Configuration)' == 'Debug'" />
+<PackageReference Include="SampSharp.OpenMp.Extensions.Inspector" Version="1.0.0-prerelease1" Condition="'$(Configuration)' == 'Debug'" />
 ```
 
 ## Limitations
@@ -90,5 +90,5 @@ It allows modifications. Add `-p:OpenMpPort=7778` when the port of the server is
 
 ## Releasing
 
-Pushing a tag such as `0.1.0` publishes the package to NuGet with Trusted Publishing and drafts a GitHub release. Add
+Pushing a tag such as `1.0.0` publishes the package to NuGet with Trusted Publishing and drafts a GitHub release. Add
 changes to `CHANGELOG.md`.

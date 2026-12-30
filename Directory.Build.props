@@ -22,7 +22,7 @@
         <Authors>Tim Potze</Authors>
         <Copyright>Copyright (c) Tim Potze 2026-$([System.DateTime]::UtcNow.ToString(yyyy))</Copyright>
         <NeutralLanguage>en-GB</NeutralLanguage>
-        <VersionPrefix>0.1.0</VersionPrefix>
+        <VersionPrefix>1.0.0</VersionPrefix>
         <VersionSuffix>dev</VersionSuffix>
     </PropertyGroup>
 
