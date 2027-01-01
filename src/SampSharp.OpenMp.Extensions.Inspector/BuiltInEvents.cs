@@ -1,4 +1,4 @@
-namespace SampSharp.Entities.SAMP.Inspector;
+namespace SampSharp.Entities.Extensions.Inspector;
 
 /// <summary>
 /// The events which SampSharp raises, so they are logged when no system of the game mode handles them.

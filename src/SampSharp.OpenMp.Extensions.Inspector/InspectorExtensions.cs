@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace SampSharp.Entities.SAMP.Inspector;
+namespace SampSharp.Entities.Extensions.Inspector;
 
 /// <summary>
 /// Extension methods for enabling the inspector.

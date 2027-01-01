@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace SampSharp.Entities.SAMP.Inspector;
+namespace SampSharp.Entities.Extensions.Inspector;
 
 /// <summary>
 /// Copies entities into plain objects. Must be used on the main thread.

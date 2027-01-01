@@ -1,4 +1,4 @@
-namespace SampSharp.Entities.SAMP.Inspector;
+namespace SampSharp.Entities.Extensions.Inspector;
 
 /// <summary>
 /// Keeps the last events of the game mode. Must be used on the main thread.

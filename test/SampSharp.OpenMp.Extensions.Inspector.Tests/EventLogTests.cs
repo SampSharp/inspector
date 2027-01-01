@@ -1,4 +1,4 @@
-namespace SampSharp.Entities.SAMP.Inspector.Tests;
+namespace SampSharp.Entities.Extensions.Inspector.Tests;
 
 public class EventLogTests
 {

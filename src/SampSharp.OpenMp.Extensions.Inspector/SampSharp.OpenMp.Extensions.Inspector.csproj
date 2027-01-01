@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <Description>Debugging web page for SampSharp game modes: browse entities, components, systems and events of a running server.</Description>
-    <RootNamespace>SampSharp.Entities.SAMP.Inspector</RootNamespace>
+    <RootNamespace>SampSharp.Entities.Extensions.Inspector</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

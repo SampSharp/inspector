@@ -26,7 +26,7 @@
 
 ## Code conventions
 
-- `.editorconfig` is authoritative. Namespace `SampSharp.Entities.SAMP.Inspector`.
+- `.editorconfig` is authoritative. Namespace `SampSharp.Entities.Extensions.Inspector`.
 - Name tests `<subject>_should_<scenario>`.
 - `BuiltInEvents` lists the events SampSharp raises; update it with the SampSharp version.
 

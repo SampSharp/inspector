@@ -1,4 +1,4 @@
-namespace SampSharp.Entities.SAMP.Inspector;
+namespace SampSharp.Entities.Extensions.Inspector;
 
 internal sealed record EntityNode(int Handle, string Label, string[] Components, int ChildCount);
 

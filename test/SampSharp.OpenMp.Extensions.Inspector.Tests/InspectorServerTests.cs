@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 
-namespace SampSharp.Entities.SAMP.Inspector.Tests;
+namespace SampSharp.Entities.Extensions.Inspector.Tests;
 
 public class InspectorServerTests : IDisposable
 {
