@@ -2,7 +2,7 @@ using System.Net;
 using System.Reflection;
 using System.Text.Json;
 
-namespace SampSharp.Entities.SAMP.Inspector;
+namespace SampSharp.Entities.Extensions.Inspector;
 
 /// <summary>
 /// Serves the page and its JSON API on localhost.

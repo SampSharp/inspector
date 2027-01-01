@@ -1,5 +1,5 @@
 using SampSharp.Entities;
-using SampSharp.Entities.SAMP.Inspector;
+using SampSharp.Entities.Extensions.Inspector;
 using SampSharp.OpenMp.Core;
 
 namespace TestMode.Inspector;

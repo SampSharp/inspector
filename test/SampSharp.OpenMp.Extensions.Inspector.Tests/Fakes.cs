@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace SampSharp.Entities.SAMP.Inspector.Tests;
+namespace SampSharp.Entities.Extensions.Inspector.Tests;
 
 internal static class Fakes
 {

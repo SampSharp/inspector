@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace SampSharp.Entities.SAMP.Inspector;
+namespace SampSharp.Entities.Extensions.Inspector;
 
 internal sealed partial class InspectorSystem(
     IEntityManager entityManager,

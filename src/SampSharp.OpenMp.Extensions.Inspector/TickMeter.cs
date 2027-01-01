@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace SampSharp.Entities.SAMP.Inspector;
+namespace SampSharp.Entities.Extensions.Inspector;
 
 /// <summary>
 /// Measures the tick rate of the server over the last second.
