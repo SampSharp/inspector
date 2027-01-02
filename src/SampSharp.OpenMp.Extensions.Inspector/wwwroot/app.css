@@ -18,7 +18,15 @@ nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 nav a { color: var(--muted); text-decoration: none; padding: 4px 10px; border-radius: 6px; }
 nav a:hover { color: var(--text); }
 nav a.active { color: var(--accent); background: var(--select); }
-#status { color: var(--danger); }
+#status { position: fixed; right: 16px; bottom: 16px; z-index: 1; padding: 10px 16px; border-radius: 6px; background: #c62828; color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgb(0 0 0 / .3); }
+#status:empty { display: none; }
+.text { padding: 2px 12px 12px; }
+.snippet { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
+.snippet pre { flex: 1; min-width: 0; overflow: auto; margin: 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.watch { padding: 10px 12px; }
+.watch b { font-size: 18px; }
+.graph { display: block; width: 100%; height: 60px; fill: none; stroke: var(--accent); stroke-width: 2; }
+.graph polyline { vector-effect: non-scaling-stroke; }
 main { flex: 1; min-height: 0; overflow: auto; }
 button, input, select { font: inherit; color: inherit; }
 button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
@@ -78,3 +86,4 @@ td.number, th.number { text-align: right; width: 8em; }
   .sidebar { width: 100%; max-height: 50vh; border-right: 0; border-bottom: 1px solid var(--line); }
   td.type { display: none; }
 }
+.watch-card > header { display: flex; justify-content: space-between; align-items: center; cursor: default; }

@@ -26,11 +26,15 @@ internal sealed partial class InspectorSystem(
         // Game mode events run on the main thread, so this is the context which gets back to it.
         var mainThread = SynchronizationContext.Current!;
 
-        var reader = new EntityReader(entityManager);
+        var history = new EntityHistory(entityManager);
+        var timings = new EventTimings();
+        var reader = new EntityReader(entityManager, history);
         var events = new EventLog(reader, options);
+        var changes = new ChangeFeed();
         var server = new InspectorServer(
-            new InspectorApi(reader, events, new SystemReader(systemRegistry), _ticks, entityManager, environment, options),
-            mainThread, options.Port);
+            new InspectorApi(reader, events, new SystemReader(systemRegistry), _ticks, timings,
+                entityManager, environment, options),
+            changes, mainThread, options.Port);
 
         try
         {
@@ -44,11 +48,16 @@ internal sealed partial class InspectorSystem(
         }
 
         _server = server;
+        changes.Attach(eventDispatcher);
+        history.Attach(eventDispatcher);
 
         if (options.EventLogCapacity > 0)
         {
             events.Attach(eventDispatcher, BuiltInEvents.Names.Concat(SystemReader.GetEventNames(systemRegistry)));
         }
+
+        // After the log, so logging is not part of the time. Only events with a handler have one to measure.
+        timings.Attach(eventDispatcher, SystemReader.GetEventNames(systemRegistry));
 
         LogListening(options.Port);
     }

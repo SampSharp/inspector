@@ -36,7 +36,8 @@ internal static class Fakes
     {
         var reader = new EntityReader(entityManager);
         return new InspectorApi(reader, new EventLog(reader, options), new SystemReader(new Registry(typeof(object))),
-            new TickMeter(), entityManager, null, options);
+            new TickMeter(), new EventTimings(), entityManager, null,
+            options);
     }
 
     public sealed class Registry(Type type) : ISystemRegistry

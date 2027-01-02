@@ -10,7 +10,10 @@
 
 - `src/SampSharp.OpenMp.Extensions.Inspector`:
   - `InspectorSystem` starts and stops the inspector with the game mode.
-  - `InspectorServer` serves the page and the JSON API with `HttpListener`.
+  - `InspectorServer` serves the page, the JSON API and the event stream with `HttpListener`.
+  - `McpEndpoint` is the MCP server, written by hand to keep the package free of ASP.NET Core.
+  - `ChangeFeed` counts added and destroyed components for the event stream.
+  - `EntityHistory` and `EventTimings` keep the timeline of an entity and the time spent on events.
   - `InspectorApi`, `EntityReader`, `SystemReader` and `EventLog` read the game mode.
   - `wwwroot` is the page: plain HTML, CSS and JavaScript without a build step, embedded in the assembly.
 - `test/SampSharp.OpenMp.Extensions.Inspector.Tests`: xUnit v3 and Shouldly.

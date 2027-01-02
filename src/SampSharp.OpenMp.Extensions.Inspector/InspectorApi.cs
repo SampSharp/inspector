@@ -12,6 +12,7 @@ internal sealed class InspectorApi(
     EventLog events,
     SystemReader systems,
     TickMeter ticks,
+    EventTimings timings,
     IEntityManager entityManager,
     SampSharpEnvironment? environment,
     InspectorOptions options)
@@ -23,6 +24,8 @@ internal sealed class InspectorApi(
     public EventLog Events => events;
 
     public SystemReader Systems => systems;
+
+    public EventTimings Timings => timings;
 
     public Overview ReadOverview()
     {
