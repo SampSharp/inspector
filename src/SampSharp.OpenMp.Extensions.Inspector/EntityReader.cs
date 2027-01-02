@@ -5,7 +5,7 @@ namespace SampSharp.Entities.Extensions.Inspector;
 /// <summary>
 /// Copies entities into plain objects. Must be used on the main thread.
 /// </summary>
-internal sealed class EntityReader(IEntityManager entityManager)
+internal sealed class EntityReader(IEntityManager entityManager, EntityHistory? history = null)
 {
     public const int PageSize = 200;
 
@@ -68,7 +68,7 @@ internal sealed class EntityReader(IEntityManager entityManager)
 
         return new EntityDetails(handle, GetLabel(components), path.ToArray(), components
             .Select(x => new ComponentDetails(x.GetType().Name, x.GetType().FullName!, ReadMembers(x).ToArray()))
-            .ToArray());
+            .ToArray(), history?.Read(entity) ?? []);
     }
 
     /// <summary>

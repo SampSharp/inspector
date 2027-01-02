@@ -10,7 +10,20 @@ internal sealed record EntityDetails(
     int Handle,
     string Label,
     EntityReference[] Path,
-    ComponentDetails[] Components);
+    ComponentDetails[] Components,
+    HistoryEntry[] History);
+
+/// <param name="Time">When it happened.</param>
+/// <param name="Component">The name of the type of the component.</param>
+/// <param name="Added">Whether the component was added, as opposed to destroyed.</param>
+internal sealed record HistoryEntry(DateTimeOffset Time, string Component, bool Added);
+
+internal sealed record EventTiming(
+    string Name,
+    long Count,
+    double TotalMilliseconds,
+    double AverageMilliseconds,
+    double LongestMilliseconds);
 
 internal sealed record ComponentDetails(string Type, string FullType, MemberValue[] Members);
 

@@ -203,6 +203,7 @@ internal sealed class McpEndpoint(
                 "list_component_types" => await read(api.ReadComponentTypes),
                 "list_systems" => await read(api.Systems.Read),
                 "get_events" => await ReadEventsAsync(arguments),
+                "get_event_timings" => await read(api.Timings.Read),
                 "set_value" => await SetValueAsync(arguments),
                 "destroy_entity" => await DestroyAsync(Required<int>(arguments, "handle")),
                 _ => throw new InvalidOperationException($"Unknown tool: {name}")
@@ -310,7 +311,8 @@ internal sealed class McpEndpoint(
             ("parent", "integer", "Handle of the parent entity.", false),
             ("limit", "integer", "Number of entities, 200 by default.", false));
         yield return Tool("get_entity",
-            "All properties and fields of every component of an entity.", false,
+            "All properties and fields of every component of an entity, and when components were added to and " +
+            "destroyed on it.", false,
             ("handle", "integer", "Handle of the entity.", true));
         yield return Tool("search_entities",
             "Finds entities by a component name, property name or value. At most 200 results.", false,
@@ -318,6 +320,9 @@ internal sealed class McpEndpoint(
             ("component_type", "string", "Full type name of a component the entity must have.", false));
         yield return Tool("list_component_types", "Every component type and how often it is used.");
         yield return Tool("list_systems", "The systems of the game mode with their events and timers.");
+        yield return Tool("get_event_timings",
+            "How often each event with a handler was raised since the inspector started and how long handling it " +
+            "took, to find what slows the server down. Only the synchronous part of a handler is measured.");
         yield return Tool("get_events",
             "The last events of the game mode with their arguments, including components which were added or " +
             "destroyed (OnComponentAdded, OnComponentDestroying).", false,

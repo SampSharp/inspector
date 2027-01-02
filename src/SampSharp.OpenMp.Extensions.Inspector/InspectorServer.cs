@@ -206,6 +206,7 @@ internal sealed class InspectorServer : IDisposable
                 _api.Entities.Search(query["q"] ?? "", query["type"])),
             ["api", "types"] => await OnMainThreadAsync(_api.ReadComponentTypes),
             ["api", "systems"] => await OnMainThreadAsync(_api.Systems.Read),
+            ["api", "timings"] => await OnMainThreadAsync(_api.Timings.Read),
             ["api", "events"] => await OnMainThreadAsync(() =>
                 _api.Events.Read(long.TryParse(query["after"], out var after) ? after : 0)),
             _ => null

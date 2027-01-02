@@ -42,7 +42,10 @@ async function post(url, body) {
 }
 
 const entityLink = (handle, ...content) => el('a', { href: '#/entities/' + handle }, ...content);
+const time = value => new Date(value).toLocaleTimeString('en-GB');
 const number = value => value.toLocaleString('en-GB', { maximumFractionDigits: 1 });
+
+const precise = value => value.toLocaleString('en-GB', { maximumFractionDigits: 3 });
 
 function duration(seconds) {
   const s = Math.floor(seconds);
@@ -60,6 +63,77 @@ function table(headings, rows) {
 }
 
 let modifications = false;
+
+// Values which the page keeps reading, whichever page is open, to show how they change.
+const watches = new Map();
+const maxSamples = 300;
+let sampling = false;
+
+const watchKey = (handle, component, index, member) => `${handle}|${component}|${index}|${member}`;
+
+function watchButton(entity, component, index, member) {
+  const key = watchKey(entity.handle, component.fullType, index, member.name);
+  const button = el('button', { class: 'edit' + (watches.has(key) ? ' on' : ''), textContent: '◉', title: 'Watch' });
+  button.addEventListener('click', () => {
+    if (!watches.delete(key)) {
+      watches.set(key, {
+        handle: entity.handle, label: entity.label, component: component.fullType, type: component.type, index,
+        member: member.name, samples: [{ time: Date.now(), value: member.value }]
+      });
+    }
+    button.classList.toggle('on', watches.has(key));
+  });
+  return button;
+}
+
+async function sample() {
+  if (sampling || !watches.size) return;
+  sampling = true;
+  try {
+    for (const handle of new Set([...watches.values()].map(w => w.handle))) {
+      const entity = await get('/api/entities/' + handle);
+      for (const watch of watches.values()) {
+        if (watch.handle !== handle) continue;
+        const member = entity?.components.filter(c => c.fullType === watch.component)[watch.index]
+          ?.members.find(m => m.name === watch.member);
+        watch.samples.push({ time: Date.now(), value: member ? member.value : '(gone)' });
+        if (watch.samples.length > maxSamples) watch.samples.shift();
+      }
+    }
+  } finally {
+    sampling = false;
+  }
+}
+
+// A line over the samples which are numbers.
+function graph(samples) {
+  const svg = (tag, attributes) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    return node;
+  };
+  const values = samples.map(s => Number(s.value));
+  const min = Math.min(...values), max = Math.max(...values);
+  const start = samples[0].time, span = Math.max(1, samples[samples.length - 1].time - start);
+  const points = samples.map((s, i) =>
+    `${600 * (s.time - start) / span},${max === min ? 30 : 58 - 56 * (values[i] - min) / (max - min)}`).join(' ');
+  const root = svg('svg', { viewBox: '0 0 600 60', preserveAspectRatio: 'none', class: 'graph' });
+  root.append(svg('polyline', { points }));
+  return el('div', {}, root, el('div', { class: 'muted', textContent: `min ${precise(min)}, max ${precise(max)}, over ${duration(span / 1000)}` }));
+}
+
+function watchCard(key, watch) {
+  const last = watch.samples[watch.samples.length - 1];
+  const numeric = watch.samples.every(s => s.value.trim() !== '' && Number.isFinite(Number(s.value)));
+  const changes = watch.samples.filter((s, i) => i === 0 || s.value !== watch.samples[i - 1].value).slice(-10).reverse();
+  return el('section', { class: 'card watch-card' },
+    el('header', {},
+      el('h2', {}, entityLink(watch.handle, watch.label), ` · ${watch.type}.${watch.member}`),
+      el('button', { textContent: 'Remove', onclick: () => { watches.delete(key); refresh(true); } })),
+    el('div', { class: 'watch' }, el('b', { class: 'mono', textContent: last.value }),
+      numeric ? graph(watch.samples) : el('table', {}, el('tbody', {}, changes.map(s => el('tr', {},
+        el('td', { class: 'muted mono name', textContent: time(s.time) }), el('td', { class: 'mono', textContent: s.value })))))));
+}
 
 const pages = {
   overview(root) {
@@ -159,6 +233,7 @@ const pages = {
           if (modifications && member.editable) {
             cell.append(' ', el('button', { class: 'edit', textContent: '✎', title: 'Change', onclick: () => edit(cell, entity.handle, component.fullType, index, member) }));
           }
+          if (!member.error) cell.append(' ', watchButton(entity, component, index, member));
           return el('tr', {}, el('td', { class: 'name mono', textContent: member.name }), cell, el('td', { class: 'type', textContent: member.type }));
         });
         const id = entity.handle + component.fullType + index;
@@ -178,7 +253,12 @@ const pages = {
           modifications && el('button', { class: 'danger', textContent: 'Destroy', onclick: () => {
             if (confirm(`Destroy ${entity.label} and its children?`)) post(`/api/entities/${entity.handle}/destroy`);
           } })),
-        ...cards
+        ...cards,
+        entity.history.length ? el('section', { class: 'card' }, el('header', {}, el('h2', { textContent: 'Timeline' })),
+          el('table', {}, el('tbody', {}, entity.history.slice().reverse().map(h => el('tr', {},
+            el('td', { class: 'muted mono name', textContent: time(h.time) }),
+            el('td', { textContent: h.added ? 'added' : 'destroyed', class: h.added ? '' : 'error' }),
+            el('td', { class: 'mono', textContent: h.component })))))) : null
       ];
     }
 
@@ -247,18 +327,99 @@ const pages = {
     const filter = el('input', { type: 'search', id: 'search', placeholder: 'Filter systems, events and timers  (/)' });
     const body = el('div');
     root.append(el('div', { class: 'page' }, el('div', { class: 'toolbar' }, filter), body));
-    let systems;
+    let systems, timings = [];
     const draw = () => {
       const query = filter.value.toLowerCase();
-      fill(body, card('Systems', table(['System', 'Events', 'Timers'], (systems || [])
-        .filter(s => JSON.stringify(s).toLowerCase().includes(query))
-        .map(s => el('tr', {},
-          el('td', { title: s.fullName }, s.name, s.ticking && el('span', { class: 'tag', textContent: 'ticking' })),
-          el('td', { class: 'mono' }, s.events.map(e => el('div', { textContent: e }))),
-          el('td', { class: 'mono' }, s.timers.map(t => el('div', { textContent: `${t.method} (${number(t.interval)} ms)` }))))))));
+      fill(body,
+        card('Time spent on events', table(['Event', '#Raised', '#Total (ms)', '#Average (ms)', '#Longest (ms)'], timings
+          .filter(t => t.name.toLowerCase().includes(query))
+          .map(t => el('tr', {},
+            el('td', { class: 'mono', textContent: t.name }),
+            [t.count, t.totalMilliseconds, t.averageMilliseconds, t.longestMilliseconds]
+              .map((v, i) => el('td', { class: 'number', textContent: i ? precise(v) : number(v) })))))),
+        card('Systems', table(['System', 'Events', 'Timers'], (systems || [])
+          .filter(s => JSON.stringify(s).toLowerCase().includes(query))
+          .map(s => el('tr', {},
+            el('td', { title: s.fullName }, s.name, s.ticking && el('span', { class: 'tag', textContent: 'ticking' })),
+            el('td', { class: 'mono' }, s.events.map(e => el('div', { textContent: e }))),
+            el('td', { class: 'mono' }, s.timers.map(t => el('div', { textContent: `${t.method} (${number(t.interval)} ms)` }))))))));
     };
     filter.addEventListener('input', draw);
-    return async () => { systems ??= await get('/api/systems'); draw(); };
+    return async () => {
+      systems ??= await get('/api/systems');
+      timings = await get('/api/timings');
+      draw();
+    };
+  },
+
+  watches(root) {
+    const body = el('div', { class: 'page' });
+    root.append(body);
+    let drawn = null;
+    return async manual => {
+      const state = JSON.stringify([...watches.values()]);
+      // Only rebuilt on a change, so the buttons stay put.
+      if (!manual && state === drawn) return;
+      drawn = state;
+      body.replaceChildren(...(watches.size
+        ? [...watches].map(([key, watch]) => watchCard(key, watch))
+        : [el('p', { class: 'muted', textContent: 'Nothing is watched. Use ◉ next to a value of an entity.' })]));
+    };
+  },
+
+  mcp(root) {
+    const body = el('div', { class: 'page' });
+    root.append(body);
+    let built = false;
+
+    const snippet = text => {
+      const button = el('button', { textContent: 'Copy', onclick: async () => {
+        await navigator.clipboard.writeText(text);
+        button.textContent = 'Copied';
+        setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+      } });
+      return el('div', { class: 'snippet' }, el('pre', { class: 'mono', textContent: text }), button);
+    };
+    const section = (title, ...content) => card(title, el('div', { class: 'text' }, ...content));
+    const paragraph = text => el('p', { textContent: text });
+
+    // Nothing on this page changes while it is open.
+    return async () => {
+      if (built) return;
+      const { allowModifications } = await get('/api/overview');
+      // Asked from the server itself, so the list cannot differ from what a client gets.
+      const response = await fetch('/mcp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Inspector': '1' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const { result } = await response.json();
+
+      const url = location.origin + '/mcp';
+      const json = server => JSON.stringify({ mcpServers: { sampsharp: { type: 'http', url, ...server } } }, null, 2);
+
+      built = true;
+      body.replaceChildren(
+        section('Let an AI assistant look into this server',
+          paragraph('The inspector is a Model Context Protocol (MCP) server. A connected assistant can read the entities, ' +
+            'components, systems and events of the running game mode.'),
+          paragraph('Add it to your client as a Streamable HTTP server with this URL:'), snippet(url),
+          paragraph('Many clients take a configuration like this one. The names of the file and its keys differ per ' +
+            'client, so check its documentation.'),
+          snippet(json())),
+        section('Allow changes',
+          allowModifications
+            ? [paragraph('To also let the assistant change values and destroy entities, have the client send the ' +
+              'header X-Inspector with any value:'), snippet(json({ headers: { 'X-Inspector': '1' } }))]
+            : paragraph('This server is read-only. Set AllowModifications in the options of the inspector to let an ' +
+              'assistant change values and destroy entities.'),
+          paragraph('Player names, chat messages and other values which players write reach the assistant. Keep this in ' +
+            'mind before allowing changes on a server others play on.')),
+        card('Tools', table(['Tool', 'Description'], result.tools.map(t => el('tr', {},
+          el('td', { class: 'mono' }, t.name, t.annotations.readOnlyHint === false && el('span', { class: 'tag', textContent: 'changes' })),
+          el('td', { textContent: t.description }))))));
+    };
   },
 
   events(root) {
@@ -282,7 +443,7 @@ const pages = {
       for (const e of await get('/api/events?after=' + last)) {
         last = e.sequence;
         const row = el('tr', {},
-          el('td', { class: 'muted mono', textContent: new Date(e.time).toLocaleTimeString('en-GB') }),
+          el('td', { class: 'muted mono', textContent: time(e.time) }),
           el('td', { class: 'mono', textContent: e.name }),
           el('td', { class: 'mono' }, e.arguments.map((a, i) => [i ? ', ' : '', a.link ? entityLink(a.link, a.value) : a.value])));
         if (e.name.startsWith('OnComponent')) row.dataset.component = '';
@@ -358,7 +519,8 @@ setInterval(() => {
   const page = currentPage();
   if (live && (page === 'events' || page === 'types') && Date.now() - refreshedAt < slowRefresh) return;
   refreshedAt = Date.now();
-  refresh();
+  // A failure shows when the page refreshes.
+  sample().catch(() => {}).finally(() => refresh());
 }, 1000);
 
 // A browser allows only a few connections per server, so hidden tabs do not keep theirs.
@@ -380,7 +542,7 @@ function connect() {
       const added = events !== change.events, changed = structure !== change.structure;
       events = change.events;
       structure = change.structure;
-      if (restarted) { route(); return; }
+      if (restarted) { watches.clear(); route(); return; }
       const page = currentPage();
       if (!state.paused && ((page === 'events' && added) || ((page === 'entities' || page === 'types') && changed))) {
         refreshedAt = Date.now();
