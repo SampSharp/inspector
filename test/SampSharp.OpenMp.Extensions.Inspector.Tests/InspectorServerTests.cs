@@ -11,12 +11,14 @@ public class InspectorServerTests : IDisposable
     private readonly InspectorServer _server;
     private readonly HttpClient _client;
     private readonly Wallet _wallet;
+    private readonly ChangeFeed _changes = new();
 
     public InspectorServerTests()
     {
         var port = FreePort();
         _wallet = _manager.AddComponent<Wallet>(EntityId.NewEntityId());
-        _server = new InspectorServer(Fakes.CreateApi(_manager, _options), new SynchronizationContext(), port);
+        _changes.Attach(Fakes.CreateEventDispatcher(_manager, new object()));
+        _server = new InspectorServer(Fakes.CreateApi(_manager, _options), _changes, new SynchronizationContext(), port);
         _server.Start();
         _client = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}/") };
     }
@@ -90,6 +92,34 @@ public class InspectorServerTests : IDisposable
 
         response.StatusCode.ShouldBe(expected);
         _wallet.Money.ShouldBe(expected == HttpStatusCode.NoContent ? 1 : 5000);
+    }
+
+    [Fact]
+    public async Task Stream_should_announce_an_added_component()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var stream = await _client.GetStreamAsync("/api/stream", token);
+        using var reader = new StreamReader(stream);
+        var first = await ReadData(reader, token);
+
+        _manager.AddComponent<Wallet>(EntityId.NewEntityId());
+        var second = await ReadData(reader, token);
+
+        first.ShouldEndWith("\"events\":0,\"structure\":0}");
+        second.ShouldEndWith("\"events\":0,\"structure\":1}");
+    }
+
+    private static async Task<string> ReadData(StreamReader reader, CancellationToken token)
+    {
+        while (await reader.ReadLineAsync(token) is { } line)
+        {
+            if (line.StartsWith("data:", StringComparison.Ordinal))
+            {
+                return line;
+            }
+        }
+
+        throw new EndOfStreamException();
     }
 
     private static int FreePort()

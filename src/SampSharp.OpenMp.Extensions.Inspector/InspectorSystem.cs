@@ -28,9 +28,10 @@ internal sealed partial class InspectorSystem(
 
         var reader = new EntityReader(entityManager);
         var events = new EventLog(reader, options);
+        var changes = new ChangeFeed();
         var server = new InspectorServer(
             new InspectorApi(reader, events, new SystemReader(systemRegistry), _ticks, entityManager, environment, options),
-            mainThread, options.Port);
+            changes, mainThread, options.Port);
 
         try
         {
@@ -44,6 +45,7 @@ internal sealed partial class InspectorSystem(
         }
 
         _server = server;
+        changes.Attach(eventDispatcher);
 
         if (options.EventLogCapacity > 0)
         {

@@ -18,7 +18,8 @@ nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 nav a { color: var(--muted); text-decoration: none; padding: 4px 10px; border-radius: 6px; }
 nav a:hover { color: var(--text); }
 nav a.active { color: var(--accent); background: var(--select); }
-#status { color: var(--danger); }
+#status { position: fixed; right: 16px; bottom: 16px; z-index: 1; padding: 10px 16px; border-radius: 6px; background: #c62828; color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgb(0 0 0 / .3); }
+#status:empty { display: none; }
 main { flex: 1; min-height: 0; overflow: auto; }
 button, input, select { font: inherit; color: inherit; }
 button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }

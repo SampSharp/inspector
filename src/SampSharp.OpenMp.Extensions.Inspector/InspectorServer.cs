@@ -1,5 +1,6 @@
 using System.Net;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 
 namespace SampSharp.Entities.Extensions.Inspector;
@@ -17,14 +18,24 @@ internal sealed class InspectorServer : IDisposable
 
     private const int MaxBodyLength = 64 * 1024;
     private static readonly TimeSpan _mainThreadTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _streamInterval = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan _streamKeepAlive = TimeSpan.FromSeconds(10);
 
     private readonly InspectorApi _api;
+    private readonly ChangeFeed _changes;
+    private readonly McpEndpoint _mcp;
     private readonly SynchronizationContext _mainThread;
     private readonly HttpListener _listener = new();
+    private readonly CancellationTokenSource _stopping = new();
 
-    public InspectorServer(InspectorApi api, SynchronizationContext mainThread, int port)
+    // Tells a page that the server has restarted, after which the numbers of the stream start over.
+    private readonly string _run = Guid.NewGuid().ToString("N");
+
+    public InspectorServer(InspectorApi api, ChangeFeed changes, SynchronizationContext mainThread, int port)
     {
         _api = api;
+        _changes = changes;
+        _mcp = new McpEndpoint(api, OnMainThreadAsync, OnMainThreadAsync);
         _mainThread = mainThread;
         _listener.Prefixes.Add($"http://localhost:{port}/");
     }
@@ -37,6 +48,7 @@ internal sealed class InspectorServer : IDisposable
 
     public void Dispose()
     {
+        _stopping.Cancel();
         _listener.Close();
     }
 
@@ -82,6 +94,16 @@ internal sealed class InspectorServer : IDisposable
 
             switch (request.HttpMethod)
             {
+                case "GET" when segments is ["api", "stream"]:
+                    await StreamAsync(response);
+                    break;
+                case "GET" when segments is ["mcp"]:
+                    // There are no messages from the server to stream.
+                    response.StatusCode = 405;
+                    break;
+                case "POST" when segments is ["mcp"]:
+                    await _mcp.HandleAsync(request, response);
+                    break;
                 case "GET":
                     await GetAsync(request, response, segments);
                     break;
@@ -111,7 +133,60 @@ internal sealed class InspectorServer : IDisposable
         }
         finally
         {
-            response.Close();
+            try
+            {
+                response.Close();
+            }
+            catch (Exception e) when (e is HttpListenerException or IOException or ObjectDisposedException
+                                           or InvalidOperationException)
+            {
+                // The client has gone.
+            }
+        }
+    }
+
+    // Server-sent events which tell the page that there is something new to read.
+    private async Task StreamAsync(HttpListenerResponse response)
+    {
+        response.ContentType = "text/event-stream; charset=utf-8";
+        response.SendChunked = true;
+
+        try
+        {
+            var sent = "";
+            var quiet = TimeSpan.Zero;
+
+            while (!_stopping.IsCancellationRequested)
+            {
+                var state = $"{{\"run\":\"{_run}\",\"events\":{_api.Events.Sequence},\"structure\":{_changes.Structure}}}";
+                string? message = null;
+
+                if (state != sent)
+                {
+                    sent = state;
+                    message = $"data: {state}\n\n";
+                }
+                else if (quiet >= _streamKeepAlive)
+                {
+                    // A comment, which is also how a closed page is noticed.
+                    message = ":\n\n";
+                }
+
+                if (message != null)
+                {
+                    await response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(message), _stopping.Token);
+                    await response.OutputStream.FlushAsync(_stopping.Token);
+                    quiet = TimeSpan.Zero;
+                }
+
+                await Task.Delay(_streamInterval, _stopping.Token);
+                quiet += _streamInterval;
+            }
+        }
+        catch (Exception e) when (e is HttpListenerException or IOException or ObjectDisposedException
+                                       or OperationCanceledException)
+        {
+            // The page was closed or the server stops.
         }
     }
 

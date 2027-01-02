@@ -143,6 +143,7 @@ const pages = {
     });
 
     let shown = null, rendered = null, previous = new Map();
+    let listed = null, listedAt = 0;
 
     function details(entity) {
       const values = new Map();
@@ -196,7 +197,11 @@ const pages = {
     return async manual => {
       const query = state.query.trim();
       // A search reads every component, so it only runs when asked for.
-      if (manual || !(query || wanted)) {
+      // The tree visits the server less while the stream tells when it changes.
+      const stale = !live || listed !== structure || Date.now() - listedAt > slowRefresh;
+      if (manual || (!(query || wanted) && stale)) {
+        listed = structure;
+        listedAt = Date.now();
         if (query || wanted) {
           const found = await get(`/api/search?q=${encodeURIComponent(query)}${wanted ? '&type=' + encodeURIComponent(wanted) : ''}`);
           fill(list, found.length
@@ -260,10 +265,16 @@ const pages = {
     const filter = el('input', { type: 'search', id: 'search', placeholder: 'Filter by name or argument  (/)' });
     const rows = el('tbody');
     const clear = el('button', { textContent: 'Clear' });
-    root.append(el('div', { class: 'page' }, el('div', { class: 'toolbar' }, filter, clear),
+    const components = el('input', { type: 'checkbox', checked: state.componentEvents });
+    root.append(el('div', { class: 'page' }, el('div', { class: 'toolbar' }, filter,
+      el('label', {}, components, ' Component changes'), clear),
       el('section', { class: 'card' }, el('table', {},
         el('thead', {}, el('tr', {}, ['Time', 'Event', 'Arguments'].map(h => el('th', { textContent: h })))), rows))));
-    const match = row => { row.hidden = !row.textContent.toLowerCase().includes(filter.value.toLowerCase()); };
+    const match = row => {
+      row.hidden = (!state.componentEvents && row.dataset.component !== undefined) ||
+        !row.textContent.toLowerCase().includes(filter.value.toLowerCase());
+    };
+    components.addEventListener('change', () => { state.componentEvents = components.checked; [...rows.children].forEach(match); });
     let last = 0;
     filter.addEventListener('input', () => [...rows.children].forEach(match));
     clear.addEventListener('click', () => rows.replaceChildren());
@@ -274,6 +285,7 @@ const pages = {
           el('td', { class: 'muted mono', textContent: new Date(e.time).toLocaleTimeString('en-GB') }),
           el('td', { class: 'mono', textContent: e.name }),
           el('td', { class: 'mono' }, e.arguments.map((a, i) => [i ? ', ' : '', a.link ? entityLink(a.link, a.value) : a.value])));
+        if (e.name.startsWith('OnComponent')) row.dataset.component = '';
         match(row);
         rows.prepend(row);
       }
@@ -282,7 +294,13 @@ const pages = {
   }
 };
 
-const state = { paused: false, editing: false, query: '', expanded: new Set(), collapsed: new Set(), limits: new Map() };
+// Refreshes which only read what the stream announces; now and then too, in case something went unannounced.
+const slowRefresh = 5000;
+let live = false, structure = 0, stream = null, run = null, refreshedAt = 0;
+
+const currentPage = () => location.hash.slice(2).split(/[/?]/)[0];
+
+const state = { paused: false, editing: false, componentEvents: true, query: '', expanded: new Set(), collapsed: new Set(), limits: new Map() };
 let update = null, running = false, again = false, againManual = false;
 
 async function refresh(manual) {
@@ -335,4 +353,41 @@ addEventListener('keydown', e => {
 });
 addEventListener('hashchange', route);
 get('/api/overview').then(o => { modifications = o.allowModifications; }).finally(route);
-setInterval(() => { if (!state.paused && !document.hidden) refresh(); }, 1000);
+setInterval(() => {
+  if (state.paused || document.hidden) return;
+  const page = currentPage();
+  if (live && (page === 'events' || page === 'types') && Date.now() - refreshedAt < slowRefresh) return;
+  refreshedAt = Date.now();
+  refresh();
+}, 1000);
+
+// A browser allows only a few connections per server, so hidden tabs do not keep theirs.
+function connect() {
+  if (document.hidden) {
+    stream?.close();
+    stream = null;
+    live = false;
+  } else if (!stream) {
+    let events = null;
+    stream = new EventSource('/api/stream');
+    stream.addEventListener('open', () => { live = true; });
+    stream.addEventListener('error', () => { live = false; status.textContent = 'Server not reachable'; });
+    stream.addEventListener('message', message => {
+      const change = JSON.parse(message.data);
+      // What the page remembers is of the previous run.
+      const restarted = run !== null && run !== change.run;
+      run = change.run;
+      const added = events !== change.events, changed = structure !== change.structure;
+      events = change.events;
+      structure = change.structure;
+      if (restarted) { route(); return; }
+      const page = currentPage();
+      if (!state.paused && ((page === 'events' && added) || ((page === 'entities' || page === 'types') && changed))) {
+        refreshedAt = Date.now();
+        refresh();
+      }
+    });
+  }
+}
+document.addEventListener('visibilitychange', connect);
+connect();

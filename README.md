@@ -25,9 +25,29 @@ Start the server and open http://localhost:5075/.
 | Entities | The entity tree, search by component, property or value, and the values of every component |
 | Components | Every component type and how often it is used |
 | Systems | The systems of the game mode with their events and timers |
-| Events | The last events with their arguments |
+| Events | The last events with their arguments, including components which were added or destroyed |
 
-The page refreshes every second and highlights values which changed. `/` focuses the filter and `P` pauses.
+The page highlights values which changed. New events and added or destroyed components show up right away, as the server
+announces them with server-sent events; values are read every second. `/` focuses the filter and `P` pauses.
+
+## MCP
+
+The inspector is also a [Model Context Protocol](https://modelcontextprotocol.io/) server on
+http://localhost:5075/mcp, so an AI assistant can look into the running game mode. For Claude Code:
+
+```
+claude mcp add --transport http sampsharp http://localhost:5075/mcp
+```
+
+It has tools to read the overview, entities, component types, systems and events, and to search entities. With
+`AllowModifications` set, a client which sends the `X-Inspector` header can also change values and destroy entities:
+
+```
+claude mcp add --transport http sampsharp http://localhost:5075/mcp --header "X-Inspector: 1"
+```
+
+Player names, chat messages and other values which players write reach the assistant. Keep this in mind before allowing
+it to change things on a server others play on.
 
 ## Options
 
@@ -56,6 +76,7 @@ The inspector shows everything the game mode holds, including private fields of 
 it. It therefore:
 
 - only listens on localhost and refuses requests for another host name;
+- refuses MCP requests from a web page of another origin;
 - only starts in the `Development` environment, which `dotnet run` sets;
 - is read-only unless `AllowModifications` is set.
 
@@ -69,6 +90,8 @@ To keep it out of a release build, reference the package only in Debug and put t
 
 ## Limitations
 
+- The event log keeps component events apart from the others, each up to `EventLogCapacity`. Components added before the
+  inspector started are not in it.
 - Values are read on the main thread. The overview, the component list and a search visit every entity, which can cause
   a hitch on a full server while their page is open.
 - Property getters of your components run when the page shows them, including their side effects.

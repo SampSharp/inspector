@@ -5,11 +5,16 @@ namespace SampSharp.Entities.Extensions.Inspector;
 /// </summary>
 internal static class BuiltInEvents
 {
+    public const string ComponentAdded = "OnComponentAdded";
+    public const string ComponentDestroying = "OnComponentDestroying";
+
     public static readonly string[] Names =
     [
         "OnActorStreamIn",
         "OnActorStreamOut",
         "OnClientCheckResponse",
+        ComponentAdded,
+        ComponentDestroying,
         "OnConsoleCommandListRequest",
         "OnConsoleText",
         "OnDialogResponse",
